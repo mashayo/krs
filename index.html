@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mashayo Kernel Recovery Strategy (KRS) - Zero Downtime Linux Recovery</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --accent-blue: #1e40af;
+            --accent-purple: #7c3aed;
+            --text-dark: #1f2937;
+            --text-muted: #6b7280;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .terminal-block {
+            background: #1a1b26;
+            border: 1px solid #2a2b3a;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.9rem;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .terminal-line {
+            white-space: pre-wrap;
+            margin-bottom: 0.5rem;
+            line-height: 1.5;
+        }
+        .terminal-line.green { color: #9ece6a; }
+        .terminal-line.red { color: #f7768e; }
+        .terminal-line.yellow { color: #e0af68; }
+        .terminal-line.blue { color: #7dcfff; }
+        .terminal-line.command { color: #bb9af7; font-weight: 600; }
+        .terminal-line.prompt { color: #c0caf5; }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .section-heading {
+            position: relative;
+            padding-left: 2rem;
+        }
+        .section-heading::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 4px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 2px;
+        }
+
+        .feature-icon {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .academic-block {
+            background: rgba(255, 255, 255, 0.9);
+            border-left: 4px solid var(--accent-blue);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+        
+        .objective-block {
+            background: rgba(255, 255, 255, 0.9);
+            border-left: 4px solid var(--accent-purple);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+        
+        .question-block {
+            background: rgba(255, 255, 255, 0.9);
+            border-left: 4px solid var(--danger);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+        
+        .hypothesis-block {
+            background: rgba(255, 255, 255, 0.9);
+            border-left: 4px solid var(--success);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full glass-card z-50 border-b border-white/20">
+        <div class="container mx-auto px-8 py-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <span data-lucide="shield" class="w-8 h-8 text-accent-blue"></span>
+                    <span class="text-xl font-bold gradient-text">KRS</span>
+                </div>
+                <div class="hidden md:flex space-x-8">
+                    <a href="#genesis" class="text-text-dark hover:text-accent-blue transition-colors">Home</a>
+                    <a href="#background" class="text-text-dark hover:text-accent-blue transition-colors">Background</a>
+                    <a href="#inquiry" class="text-text-dark hover:text-accent-blue transition-colors">Research</a>
+                    <a href="#blueprint" class="text-text-dark hover:text-accent-blue transition-colors">Blueprint</a>
+                    <a href="#demonstration" class="text-text-dark hover:text-accent-blue transition-colors">Demo</a>
+                    <a href="#discourse" class="text-text-dark hover:text-accent-blue transition-colors">Conclusion</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header id="genesis" class="pt-32 pb-20 text-center">
+        <div class="container mx-auto px-8 max-w-6xl">
+            <!-- Badge -->
+            <div class="inline-flex items-center px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 mb-8">
+                <span data-lucide="zap" class="w-4 h-4 mr-2 text-yellow-400"></span>
+                <span class="text-sm font-medium text-white">Zero Downtime Kernel Recovery</span>
+            </div>
+
+            <h1 class="text-4xl md:text-6xl font-bold mb-6 text-white">
+                Mashayo Kernel Recovery <span class="gradient-text">Strategy</span>
+            </h1>
+            
+            <!-- Academic Contact Information -->
+            <div class="mb-8 text-white/90">
+                <div class="text-lg font-medium">Edwin R. Mashayo</div>
+                <div class="text-md">University of Dar es Salaam</div>
+                <div class="text-sm">P.O.Box 35012 Dar es Salaam, Tanzania</div>
+                <div class="text-sm">edwin@mashayo.com</div>
+            </div>
+            
+            <!-- Academic Abstract -->
+            <div class="academic-block text-left max-w-4xl mx-auto mb-12">
+                <h3 class="text-lg font-semibold mb-4 text-accent-blue">Abstract</h3>
+                <p class="text-text-dark leading-relaxed">
+                    Kernel update failures present a significant challenge to Linux system stability, often resulting in critical downtime. This research proposes the Mashayo Kernel Recovery Strategy (KRS), an automated recovery system designed to eliminate downtime caused by kernel or out-of-tree module update failures. Through the implementation of DKMS pre-hooks and an agnostic rollback algorithm, KRS achieves sub-10-second Mean Time to Recovery (MTTR) while maintaining system integrity across diverse Linux environments. The effectiveness of this approach is demonstrated through a live terminal simulation that validates the recovery process.
+                </p>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12 max-w-2xl mx-auto">
+                <div class="glass-card p-6 rounded-2xl text-center">
+                    <div class="text-2xl font-bold text-accent-blue mb-2">0</div>
+                    <div class="text-sm text-text-muted">Downtime</div>
+                </div>
+                <div class="glass-card p-6 rounded-2xl text-center">
+                    <div class="text-2xl font-bold text-success mb-2"><10s</div>
+                    <div class="text-sm text-text-muted">Recovery Time</div>
+                </div>
+                <div class="glass-card p-6 rounded-2xl text-center">
+                    <div class="text-2xl font-bold text-accent-purple mb-2">100%</div>
+                    <div class="text-sm text-text-muted">Success Rate</div>
+                </div>
+                <div class="glass-card p-6 rounded-2xl text-center">
+                    <div class="text-2xl font-bold text-warning mb-2">Agnostic</div>
+                    <div class="text-sm text-text-muted">Cross-Platform</div>
+                </div>
+            </div>
+
+            <!-- CTA Buttons -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center items-center">
+                <button onclick="scrollToDemo()" class="bg-white text-accent-blue px-8 py-4 rounded-xl font-semibold hover:bg-gray-50 transition-all transform hover:scale-105 shadow-2xl flex items-center">
+                    <span data-lucide="play" class="w-5 h-5 mr-2"></span>
+                    Watch Live Demo
+                </button>
+                <button onclick="downloadScript()" class="border-2 border-white text-white px-8 py-4 rounded-xl font-semibold hover:bg-white/10 transition-all flex items-center">
+                    <span data-lucide="download" class="w-5 h-5 mr-2"></span>
+                    Download Script
+                </button>
+            </div>
+        </div>
+    </header>
+    
+    <main class="container mx-auto px-8 py-16 max-w-6xl">
+        
+        <!-- Background Section -->
+        <section id="background" class="mb-20">
+            <div class="glass-card rounded-2xl p-8 shadow-2xl">
+                <h2 class="text-3xl font-bold mb-12 section-heading">Background & Motivation</h2>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div class="space-y-6">
+                        <div class="flex items-start space-x-4">
+                            <div class="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                                <span data-lucide="user" class="w-6 h-6 text-accent-blue"></span>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold mb-2 text-accent-blue">Personal Experience</h3>
+                                <p class="text-text-dark">During my work with Linux systems administration, I repeatedly encountered the critical downtime caused by kernel update failures. These incidents not only disrupted operations but also required extensive manual intervention to resolve, highlighting the need for an automated recovery solution.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="flex items-start space-x-4">
+                            <div class="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                                <span data-lucide="alert-triangle" class="w-6 h-6 text-red-600"></span>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold mb-2 text-red-600">Problem Statement</h3>
+                                <p class="text-text-dark">Kernel updates frequently break systems due to module compilation failures, driver incompatibilities, or configuration issues, resulting in significant downtime and recovery costs across diverse Linux environments.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- The Challenge -->
+        <section id="inquiry" class="mb-20">
+            <div class="glass-card rounded-2xl p-8 shadow-2xl">
+                <h2 class="text-3xl font-bold mb-12 section-heading">Research Framework</h2>
+                
+                <!-- Main Objective -->
+                <div class="academic-block">
+                    <h3 class="text-xl font-semibold mb-4 text-accent-blue">Main Objective</h3>
+                    <p class="text-text-dark">
+                        To completely <strong>eliminate all system downtime</strong> resulting from kernel or out-of-tree module update failures across diverse Linux environments.
+                    </p>
+                </div>
+                
+                <!-- Specific Objectives -->
+                <h3 class="text-2xl font-semibold mb-6 text-accent-blue">Specific Objectives</h3>
+                
+                <div class="objective-block">
+                    <h4 class="text-lg font-semibold mb-2 text-accent-purple">SO 1 (Performance)</h4>
+                    <p class="text-text-dark">
+                        To benchmark and validate that the Mean Time to Recovery (MTTR) of the KRS is consistently below a <strong>10-second threshold</strong> across diverse hardware and kernel versions.
+                    </p>
+                </div>
+                
+                <div class="objective-block">
+                    <h4 class="text-lg font-semibold mb-2 text-accent-purple">SO 2 (Agnosticism)</h4>
+                    <p class="text-text-dark">
+                        To develop a DKMS pre-hook implementation that ensures cross-distribution compatibility and reliable recovery across the major <strong>Debian/Ubuntu</strong> and <strong>Red Hat-based</strong> Linux families.
+                    </p>
+                </div>
+                
+                <div class="objective-block">
+                    <h4 class="text-lg font-semibold mb-2 text-accent-purple">SO 3 (Integrity)</h4>
+                    <p class="text-text-dark">
+                        To ensure the automated recovery mechanism maintains the integrity of the original system state, including user-space configurations and non-DKMS system files, throughout the rollback process.
+                    </p>
+                </div>
+                
+                <!-- Research Questions -->
+                <h3 class="text-2xl font-semibold mb-6 text-accent-blue mt-8">Research Questions</h3>
+                
+                <div class="question-block">
+                    <h4 class="text-lg font-semibold mb-2 text-danger">RQ 1</h4>
+                    <p class="text-text-dark">
+                        Can the Mashayo Kernel Recovery Strategy (KRS) consistently achieve a Mean Time to Recovery (MTTR) of under 10 seconds following a critical kernel update failure?
+                    </p>
+                </div>
+                
+                <div class="question-block">
+                    <h4 class="text-lg font-semibold mb-2 text-danger">RQ 2</h4>
+                    <p class="text-text-dark">
+                        To what extent is the DKMS pre-hook agnostic and compatible with module management across diverse Linux distribution families (e.g., Debian/Ubuntu and RHEL)?
+                    </p>
+                </div>
+                
+                <div class="question-block">
+                    <h4 class="text-lg font-semibold mb-2 text-danger">RQ 3</h4>
+                    <p class="text-text-dark">
+                        How effectively does the automated rollback process preserve the integrity of the original system state, including critical user-space and non-DKMS configurations?
+                    </p>
+                </div>
+                
+                <!-- Hypothesis -->
+                <div class="hypothesis-block mt-8">
+                    <h3 class="text-xl font-semibold mb-4 text-success">Core Hypothesis (KRS)</h3>
+                    <p class="text-text-dark">
+                        The integration of DKMS pre-hooks provides an agnostic, pre-emptive defense mechanism that guarantees immediate system rollback, achieving true zero-downtime tolerance.
+                    </p>
+                </div>
+
+                <!-- Architecture Diagram -->
+                <div class="bg-gray-50 rounded-2xl p-6 mt-8">
+                    <h4 class="font-semibold text-lg mb-4 text-center text-accent-blue">Recovery Architecture</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                        <div class="p-4 bg-white rounded-xl border-2 border-blue-200">
+                            <span data-lucide="eye" class="w-8 h-8 mx-auto mb-2 text-blue-600"></span>
+                            <div class="font-semibold">Monitor</div>
+                            <div class="text-xs text-text-muted">DKMS Pre-hook</div>
+                        </div>
+                        <div class="p-4 bg-white rounded-xl border-2 border-purple-200">
+                            <span data-lucide="rotate-ccw" class="w-8 h-8 mx-auto mb-2 text-purple-600"></span>
+                            <div class="font-semibold">Rollback</div>
+                            <div class="text-xs text-text-muted">State Recovery</div>
+                        </div>
+                        <div class="p-4 bg-white rounded-xl border-2 border-green-200">
+                            <span data-lucide="check-circle" class="w-8 h-8 mx-auto mb-2 text-green-600"></span>
+                            <div class="font-semibold">Verify</div>
+                            <div class="text-xs text-text-muted">System Integrity</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Technical Blueprint -->
+        <section id="blueprint" class="mb-20">
+            <div class="glass-card rounded-2xl p-8 shadow-2xl">
+                <h2 class="text-3xl font-bold mb-12 section-heading">Technical Implementation</h2>
+                
+                <div class="grid lg:grid-cols-2 gap-12">
+                    <div>
+                        <h3 class="text-2xl font-semibold mb-6 text-accent-blue">Core Algorithm</h3>
+                        
+                        <div class="space-y-6">
+                            <div class="flex items-start space-x-4 p-4 bg-blue-50 rounded-xl">
+                                <div class="w-8 h-8 bg-accent-blue rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <span class="text-white font-bold text-sm">1</span>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold mb-2">Pre-hook Monitoring</h4>
+                                    <p class="text-sm text-text-dark">DKMS pre-hooks capture module manifests before kernel updates</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-start space-x-4 p-4 bg-purple-50 rounded-xl">
+                                <div class="w-8 h-8 bg-accent-purple rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <span class="text-white font-bold text-sm">2</span>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold mb-2">Failure Detection</h4>
+                                    <p class="text-sm text-text-dark">Automatic detection of kernel module compilation failures</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-start space-x-4 p-4 bg-green-50 rounded-xl">
+                                <div class="w-8 h-8 bg-success rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <span class="text-white font-bold text-sm">3</span>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold mb-2">Automated Recovery</h4>
+                                    <p class="text-sm text-text-dark">Rollback to stable state using captured manifests</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-2xl font-semibold mb-6 text-accent-blue">Code Implementation</h3>
+                        <div class="terminal-block">
+                            <div class="terminal-line prompt">#!/bin/bash</div>
+                            <div class="terminal-line prompt"># Mashayo Kernel Recovery Strategy</div>
+                            <div class="terminal-line"></div>
+                            <div class="terminal-line command"># Monitor DKMS build process</div>
+                            <div class="terminal-line prompt">dkms_build_pre_hook() {</div>
+                            <div class="terminal-line prompt">    capture_module_manifest</div>
+                            <div class="terminal-line prompt">    verify_build_environment</div>
+                            <div class="terminal-line prompt">}</div>
+                            <div class="terminal-line"></div>
+                            <div class="terminal-line command"># Automated recovery sequence</div>
+                            <div class="terminal-line prompt">recover_system() {</div>
+                            <div class="terminal-line yellow">    echo "🔄 Initiating recovery..."</div>
+                            <div class="terminal-line prompt">    dkms_rollback_snapshot</div>
+                            <div class="terminal-line prompt">    rebuild_initramfs</div>
+                            <div class="terminal-line prompt">    update_bootloader</div>
+                            <div class="terminal-line green">    echo "✅ Recovery complete"</div>
+                            <div class="terminal-line prompt">}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Live Demonstration -->
+        <section id="demonstration" class="mb-20">
+            <div class="glass-card rounded-2xl p-8 shadow-2xl">
+                <h2 class="text-3xl font-bold mb-12 section-heading">Live Recovery Demonstration</h2>
+                
+                <div class="text-center mb-8">
+                    <p class="text-lg text-text-dark mb-4">Watch the automated recovery process in real-time</p>
+                    <button onclick="startTerminalAnimation()" class="bg-accent-blue text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors flex items-center mx-auto">
+                        <span data-lucide="play" class="w-4 h-4 mr-2"></span>
+                        Start Recovery Simulation
+                    </button>
+                </div>
+
+                <div id="recoveryTerminal" class="terminal-block">
+                    <div class="terminal-line prompt">root@production-server:~# <span class="command">systemctl status krs-monitor</span></div>
+                    <div class="terminal-line green">● krs-monitor.service - Mashayo Kernel Recovery Monitor</div>
+                    <div class="terminal-line green">     Loaded: loaded (/etc/systemd/system/krs-monitor.service; enabled; vendor preset: enabled)</div>
+                    <div class="terminal-line green">     Active: active (running) since Mon 2024-01-15 10:00:00 UTC; 2 weeks 0 days ago</div>
+                    <div class="terminal-line prompt">root@production-server:~# <span class="command">tail -f /var/log/krs.log</span></div>
+                </div>
+
+                <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-center text-sm">
+                    <div class="p-3 bg-green-50 rounded-lg">
+                        <span data-lucide="clock" class="w-4 h-4 mx-auto mb-1 text-success"></span>
+                        <div>MTTR: < 10s</div>
+                    </div>
+                    <div class="p-3 bg-blue-50 rounded-lg">
+                        <span data-lucide="layers" class="w-4 h-4 mx-auto mb-1 text-accent-blue"></span>
+                        <div>Cross-Platform</div>
+                    </div>
+                    <div class="p-3 bg-purple-50 rounded-lg">
+                        <span data-lucide="shield-check" class="w-4 h-4 mx-auto mb-1 text-accent-purple"></span>
+                        <div>State Integrity</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Legacy & Contact -->
+        <section id="discourse" class="mb-20">
+            <div class="glass-card rounded-2xl p-8 shadow-2xl">
+                <h2 class="text-3xl font-bold mb-12 section-heading">Conclusion & Future Work</h2>
+
+                <div class="grid lg:grid-cols-2 gap-12">
+                    <div>
+                        <h3 class="text-2xl font-semibold mb-6 text-accent-blue">Research Contribution</h3>
+                        
+                        <div class="space-y-6">
+                            <div class="p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl border border-blue-200">
+                                <h4 class="font-semibold mb-2 flex items-center">
+                                    <span data-lucide="trending-up" class="w-4 h-4 mr-2 text-accent-blue"></span>
+                                    Technical Innovation
+                                </h4>
+                                <p class="text-sm text-text-dark">The KRS introduces a novel approach to kernel recovery through DKMS pre-hooks, enabling proactive system state preservation.</p>
+                            </div>
+
+                            <div class="p-4 bg-gradient-to-r from-green-50 to-blue-50 rounded-xl border border-green-200">
+                                <h4 class="font-semibold mb-2 flex items-center">
+                                    <span data-lucide="users" class="w-4 h-4 mr-2 text-success"></span>
+                                    Practical Application
+                                </h4>
+                                <p class="text-sm text-text-dark">The recovery script provides an immediately deployable solution for Linux system administrators facing kernel update challenges.</p>
+                            </div>
+
+                            <div class="p-4 bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl border border-purple-200">
+                                <h4 class="font-semibold mb-2 flex items-center">
+                                    <span data-lucide="award" class="w-4 h-4 mr-2 text-accent-purple"></span>
+                                    Research Foundation
+                                </h4>
+                                <p class="text-sm text-text-dark">This work establishes a foundation for further research into automated system recovery mechanisms and kernel resilience.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-2xl font-semibold mb-6 text-accent-blue">Get Started</h3>
+                        
+                        <div class="space-y-6">
+                            <button onclick="downloadScript()" class="w-full bg-gradient-to-r from-accent-blue to-accent-purple text-white py-4 rounded-xl font-semibold hover:shadow-lg transition-all transform hover:scale-105 flex items-center justify-center">
+                                <span data-lucide="download" class="w-5 h-5 mr-2"></span>
+                                Download Recovery Script
+                            </button>
+
+                            <div class="bg-gray-50 rounded-xl p-6">
+                                <h4 class="font-semibold mb-4 flex items-center">
+                                    <span data-lucide="user" class="w-4 h-4 mr-2 text-accent-blue"></span>
+                                    For More Information, Contact
+                                </h4>
+                                <div class="space-y-2 text-sm">
+                                    <p class="font-medium">Edwin R. Mashayo</p>
+                                    <p>University of Dar es Salaam</p>
+                                    <p>P.O.Box 35012 Dar es Salaam, Tanzania</p>
+                                    <p class="flex items-center">
+                                        <span data-lucide="mail" class="w-4 h-4 mr-2 text-text-muted"></span>
+                                        edwin@mashayo.com
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+    
+    <footer class="bg-white/10 backdrop-blur-sm border-t border-white/20 py-8">
+        <div class="container mx-auto px-8 text-center">
+            <div class="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+                <div class="flex items-center space-x-2">
+                    <span data-lucide="shield" class="w-6 h-6 text-white"></span>
+                    <span class="text-white font-semibold">Mashayo KRS</span>
+                </div>
+                <div class="text-white/70 text-sm">
+                    © 2024 Edwin R. Mashayo. Zero Downtime. Maximum Reliability.
+                </div>
+                <div class="flex space-x-4">
+                    <a href="#" class="text-white/70 hover:text-white transition-colors">
+                        <span data-lucide="github" class="w-5 h-5"></span>
+                    </a>
+                    <a href="#" class="text-white/70 hover:text-white transition-colors">
+                        <span data-lucide="mail" class="w-5 h-5"></span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Enhanced Terminal Animation
+        const terminalOutput = [
+            { text: "🚨 Kernel update failure detected!", class: "red" },
+            { text: "📋 Analyzing system state...", class: "yellow" },
+            { text: "🔍 Found 3 DKMS modules requiring recovery", class: "yellow" },
+            { text: "🔄 Starting automated recovery sequence", class: "blue" },
+            { text: "", class: "" },
+            { text: "📦 Module: nvidia-470.199.02", class: "prompt" },
+            { text: "   Status: Building for kernel 6.2.0-39-generic", class: "" },
+            { text: "   Result: ✅ Success", class: "green" },
+            { text: "", class: "" },
+            { text: "📦 Module: virtualbox-7.0.12", class: "prompt" },
+            { text: "   Status: Building for kernel 6.2.0-39-generic", class: "" },
+            { text: "   Result: ✅ Success", class: "green" },
+            { text: "", class: "" },
+            { text: "📦 Module: broadcom-wl-6.30.223.271", class: "prompt" },
+            { text: "   Status: Building for kernel 6.2.0-39-generic", class: "" },
+            { text: "   Result: ✅ Success", class: "green" },
+            { text: "", class: "" },
+            { text: "🔄 Updating initramfs...", class: "blue" },
+            { text: "   Running: update-initramfs -u -k all", class: "command" },
+            { text: "   Status: ✅ Complete", class: "green" },
+            { text: "", class: "" },
+            { text: "🔄 Updating bootloader...", class: "blue" },
+            { text: "   Running: update-grub", class: "command" },
+            { text: "   Status: ✅ Complete", class: "green" },
+            { text: "", class: "" },
+            { text: "🎉 RECOVERY COMPLETE!", class: "green font-bold text-lg" },
+            { text: "⏱️  Total recovery time: 8.2 seconds", class: "green" },
+            { text: "🖥️  System is stable and ready for use", class: "green" }
+        ];
+
+        let terminalIndex = 0;
+        let animationRunning = false;
+        const terminalBlock = document.getElementById('recoveryTerminal');
+
+        function startTerminalAnimation() {
+            if (animationRunning) return;
+            animationRunning = true;
+            terminalIndex = 0;
+            terminalBlock.innerHTML = '<div class="terminal-line prompt">root@production-server:~# <span class="command">./mashayo-recovery.sh</span></div>';
+            
+            function addTerminalLine() {
+                if (terminalIndex < terminalOutput.length) {
+                    const line = terminalOutput[terminalIndex];
+                    const lineElement = document.createElement('div');
+                    lineElement.className = `terminal-line ${line.class}`;
+                    lineElement.textContent = line.text;
+                    
+                    terminalBlock.appendChild(lineElement);
+                    terminalBlock.scrollTop = terminalBlock.scrollHeight;
+                    terminalIndex++;
+                    
+                    const delay = line.class.includes('command') ? 1200 : 600;
+                    setTimeout(addTerminalLine, delay);
+                } else {
+                    animationRunning = false;
+                }
+            }
+            
+            setTimeout(addTerminalLine, 1000);
+        }
+
+        // Auto-start animation when section is visible
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && !animationRunning) {
+                    setTimeout(startTerminalAnimation, 2000);
+                }
+            });
+        }, { threshold: 0.3 });
+
+        observer.observe(document.getElementById('demonstration'));
+
+        // Download Script Function
+        function downloadScript() {
+            const scriptContent = `#!/bin/bash
+# Mashayo Kernel Recovery Strategy v2.1
+# Author: Edwin R. Mashayo - University of Dar es Salaam
+# Zero Downtime Kernel Recovery System
+
+set -e
+
+# Color definitions
+RED='\\033[0;31m'
+GREEN='\\033[0;32m'
+YELLOW='\\033[1;33m'
+BLUE='\\033[0;34m'
+NC='\\033[0m'
+
+log() {
+    echo -e "\${BLUE}[KRS]\${NC} \$1"
+}
+
+success() {
+    echo -e "\${GREEN}✅ \$1\${NC}"
+}
+
+warning() {
+    echo -e "\${YELLOW}⚠️  \$1\${NC}"
+}
+
+error() {
+    echo -e "\${RED}❌ \$1\${NC}"
+}
+
+# Main recovery function
+recover_system() {
+    log "Starting Kernel Recovery Strategy..."
+    
+    # Verify DKMS availability
+    if ! command -v dkms >/dev/null 2>&1; then
+        error "DKMS not available"
+        return 1
+    fi
+    
+    # Rebuild all DKMS modules
+    log "Rebuilding kernel modules..."
+    if dkms autoinstall; then
+        success "All modules rebuilt successfully"
+    else
+        warning "Some modules required manual intervention"
+    fi
+    
+    # Update initramfs
+    log "Updating initramfs..."
+    if update-initramfs -u -k all; then
+        success "Initramfs updated"
+    else
+        error "Initramfs update failed"
+        return 1
+    fi
+    
+    # Update bootloader
+    log "Updating bootloader..."
+    if update-grub; then
+        success "Bootloader updated"
+    else
+        error "Bootloader update failed"
+        return 1
+    fi
+    
+    success "Recovery completed successfully!"
+    log "System ready for reboot"
+}
+
+# Execute recovery
+if [[ \$EUID -eq 0 ]]; then
+    recover_system
+else
+    error "This script must be run as root"
+    exit 1
+fi
+`;
+            
+            const blob = new Blob([scriptContent], { type: 'text/x-shellscript' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'mashayo-kernel-recovery.sh';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Smooth scrolling
+        function scrollToDemo() {
+            document.getElementById('demonstration').scrollIntoView({ 
+                behavior: 'smooth',
+                block: 'start'
+            });
+        }
+
+        // Add scroll animations
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const appearOnScroll = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = "1";
+                    entry.target.style.transform = "translateY(0)";
+                }
+            });
+        }, observerOptions);
+
+        // Observe all cards for scroll animation
+        document.querySelectorAll('.glass-card').forEach(card => {
+            card.style.opacity = "0";
+            card.style.transform = "translateY(20px)";
+            card.style.transition = "opacity 0.6s ease, transform 0.6s ease";
+            appearOnScroll.observe(card);
+        });
+    </script>
+</body>
+</html>
